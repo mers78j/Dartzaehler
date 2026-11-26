@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DartVision AI - Dartcounter mit Kameraerkennung</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --panel-bg: #1e293b;
+            --panel-border: #334155;
+            --accent: #10b981;
+            --accent-hover: #059669;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--panel-border);
+            padding: 0.9rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .logo span {
+            color: var(--accent);
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background-color: #334155;
+            color: var(--text-main);
+            border: 1px solid #475569;
+            padding: 0.5rem 0.9rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: all 0.15s ease;
+        }
+
+        button:hover {
+            background-color: #475569;
+        }
+
+        button.primary {
+            background-color: var(--accent);
+            border-color: var(--accent);
+            color: #064e3b;
+        }
+
+        button.primary:hover {
+            background-color: var(--accent-hover);
+            color: #ffffff;
+        }
+
+        button.danger {
+            background-color: rgba(239, 68, 68, 0.15);
+            border-color: var(--danger);
+            color: #fca5a5;
+        }
+
+        button.danger:hover {
+            background-color: var(--danger);
+            color: white;
+        }
+
+        button.warning {
+            background-color: rgba(245, 158, 11, 0.15);
+            border-color: var(--warning);
+            color: #fcd34d;
+        }
+
+        button.warning:hover {
+            background-color: var(--warning);
+            color: #0f172a;
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 1.25rem;
+            padding: 1.25rem;
+            flex: 1;
+            max-width: 1500px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 980px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--panel-border);
+            padding-bottom: 0.6rem;
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-badge {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.55rem;
+            border-radius: 999px;
+            font-weight: 600;
+            background: #334155;
+            color: var(--text-muted);
+        }
+
+        .status-badge.active {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .status-badge.sim {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+
+        /* Vision Canvas Container */
+        .vision-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            background: #020617;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--panel-border);
+            user-select: none;
+        }
+
+        video, canvas#visionCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        video {
+            display: none;
+        }
+
+        .vision-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+            justify-content: space-between;
+            background: #0f172a;
+            padding: 0.75rem;
+            border-radius: 8px;
+            border: 1px solid var(--panel-border);
+        }
+
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        input[type="range"] {
+            accent-color: var(--accent);
+            width: 90px;
+        }
+
+        .hint-text {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        /* Scoreboard */
+        .players-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 0.9rem;
+        }
+
+        .player-box {
+            background: #0f172a;
+            border: 2px solid var(--panel-border);
+            border-radius: 10px;
+            padding: 1rem;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .player-box.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.15);
+        }
+
+        .player-name {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .player-box.active .player-name {
+            color: var(--accent);
+        }
+
+        .player-score {
+            font-size: 3.1rem;
+            font-weight: 800;
+            margin: 0.35rem 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .player-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-top: 1px solid #1e293b;
+            padding-top: 0.5rem;
+        }
+
+        .checkout-banner {
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #6ee7b7;
+            padding: 0.55rem 0.85rem;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .current-turn {
+            background: #0f172a;
+            border: 1px solid var(--panel-border);
+            border-radius: 10px;
+            padding: 0.9rem;
+        }
+
+        .dart-slots {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.65rem;
+            margin: 0.65rem 0;
+        }
+
+        .dart-slot {
+            background: var(--panel-bg);
+            border: 1px dashed #475569;
+            border-radius: 8px;
+            padding: 0.65rem;
+            text-align: center;
+            min-height: 58px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .dart-slot.filled {
+            border-style: solid;
+            border-color: var(--accent);
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        .dart-label {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .dart-points {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        /* Manual Keypad */
+        .keypad-section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .multiplier-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.4rem;
+        }
+
+        .mult-btn.selected {
+            background-color: var(--accent);
+            color: #064e3b;
+            border-color: var(--accent);
+        }
+
+        .num-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 0.35rem;
+        }
+
+        .num-btn {
+            padding: 0.55rem 0.2rem;
+            text-align: center;
+            font-size: 0.85rem;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 1.25rem;
+            right: 1.25rem;
+            background: #1e293b;
+            border-left: 4px solid var(--accent);
+            color: white;
+            padding: 0.8rem 1.1rem;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+            font-size: 0.9rem;
+            z-index: 100;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.25s ease;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">🎯 Dart<span>Vision</span> Counter</div>
+    <div class="header-controls">
+        <select id="gameMode" style="background:#334155;color:white;border:1px solid #475569;border-radius:6px;padding:0.45rem;font-weight:600;">
+            <option value="501">501 Double Out</option>
+            <option value="301">301 Double Out</option>
+            <option value="501_straight">501 Straight Out</option>
+        </select>
+        <button id="togglePlayersBtn">Modus: 2 Spieler</button>
+        <button class="danger" id="resetGameBtn">Neues Spiel</button>
+    </div>
+</header>
+
+<main>
+    <!-- Linke Spalte: Kamera & Vision -->
+    <section class="card">
+        <div class="card-header">
+            <div class="card-title">📷 Kamera & Scheiben-Kalibrierung</div>
+            <span id="camStatus" class="status-badge sim">Simulations-Modus</span>
+        </div>
+
+        <div class="vision-wrapper" id="visionWrapper">
+            <video id="webcamVideo" autoplay playsinline muted></video>
+            <canvas id="visionCanvas" width="800" height="600"></canvas>
+        </div>
+
+        <div class="vision-toolbar">
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                <button class="primary" id="startCamBtn">Webcam starten</button>
+                <button class="warning" id="captureRefBtn">Board leeren (Referenz)</button>
+                <button id="toggleAutoDetectBtn">Auto-Erkennung: AN</button>
+            </div>
+            <div style="display:flex;gap:0.8rem;flex-wrap:wrap;">
+                <div class="slider-group">
+                    <label for="rotSlider">Drehung:</label>
+                    <input type="range" id="rotSlider" min="-180" max="180" value="0">
+                </div>
+                <div class="slider-group">
+                    <label for="sensSlider">Empfindl.:</label>
+                    <input type="range" id="sensSlider" min="15" max="90" value="40">
+                </div>
+            </div>
+        </div>
+
+        <p class="hint-text">
+            <strong>Bedienung:</strong> Ziehe den <span style="color:#10b981;font-weight:600;">grünen Mittelpunkt</span> auf das Bullseye und den <span style="color:#f59e0b;font-weight:600;">orangenen Griff</span> auf den äußeren Double-Ring. Klicke jederzeit direkt auf die Scheibe, um einen Wurf zu simulieren oder zu korrigieren.
+        </p>
+    </section>
+
+    <!-- Rechte Spalte: Scoreboard & Eingabe -->
+    <section class="card">
+        <div class="card-header">
+            <div class="card-title">🏆 Scoreboard</div>
+            <span id="legInfo" class="status-badge active">Leg 1</span>
+        </div>
+
+        <div class="players-grid" id="playersContainer"></div>
+
+        <div class="checkout-banner" id="checkoutBanner">
+            <span>Checkout-Empfehlung:</span>
+            <strong id="checkoutText">—</strong>
+        </div>
+
+        <div class="current-turn">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:0.85rem;color:var(--text-muted);font-weight:600;">AKTUELLE AUFNAHME</span>
+                <span id="turnSum" style="font-weight:700;color:var(--accent);">Summe: 0</span>
+            </div>
+
+            <div class="dart-slots" id="dartSlots">
+                <div class="dart-slot"><span class="dart-label">-</span><span class="dart-points">Dart 1</span></div>
+                <div class="dart-slot"><span class="dart-label">-</span><span class="dart-points">Dart 2</span></div>
+                <div class="dart-slot"><span class="dart-label">-</span><span class="dart-points">Dart 3</span></div>
+            </div>
+
+            <div style="display:flex;gap:0.5rem;">
+                <button id="undoDartBtn" style="flex:1;">↩ Dart löschen</button>
+                <button class="primary" id="nextTurnBtn" style="flex:1.5;">Aufnahme bestätigen ➔</button>
+            </div>
+        </div>
+
+        <div class="keypad-section">
+            <div style="font-size:0.8rem;color:var(--text-muted);font-weight:600;">MANUELLE EINGABE / KORREKTUR</div>
+            <div class="multiplier-row">
+                <button class="mult-btn selected" data-mult="1">Single (1x)</button>
+                <button class="mult-btn" data-mult="2">Double (2x)</button>
+                <button class="mult-btn" data-mult="3">Triple (3x)</button>
+            </div>
+            <div class="num-grid" id="numGrid"></div>
+        </div>
+    </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+    // Dartboard-Reihenfolge im Uhrzeigersinn beginnend bei 20 (oben)
+    const BOARD_NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+
+    // Standard-Radien im Verhältnis zum äußeren Double-Ring (1.0)
+    const RADII = {
+        bullEye: 0.037,     // 50 Punkte
+        outerBull: 0.094,   // 25 Punkte
+        tripleInner: 0.582,
+        tripleOuter: 0.629,
+        doubleInner: 0.953,
+        doubleOuter: 1.000
+    };
+
+    // Häufigste Checkouts
+    const CHECKOUTS = {
+        170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
+        160: "T20 T20 D20", 158: "T20 T20 D19", 157: "T20 T19 D20", 156: "T20 T20 D18",
+        155: "T20 T19 D19", 154: "T20 T18 D20", 153: "T20 T19 D18", 152: "T20 T20 D16",
+        151: "T20 T17 D20", 150: "T20 T18 D18", 140: "T20 T20 D10", 130: "T20 T18 D8",
+        121: "T20 T11 D14", 120: "T20 20 D20", 110: "T20 10 D20", 100: "T20 D20",
+        90: "T20 D15", 80: "T20 D10", 70: "T10 D20", 60: "20 D20", 50: "10 D20",
+        40: "D20", 36: "D18", 32: "D16", 24: "D12", 20: "D10", 16: "D8", 10: "D5", 8: "D4", 4: "D2", 2: "D1"
+    };
+
+    // App-Status
+    const state = {
+        startScore: 501,
+        doubleOut: true,
+        twoPlayers: true,
+        players: [],
+        activePlayerIdx: 0,
+        currentDarts: [],
+        turnStartScore: 501,
+        selectedMult: 1,
+        leg: 1,
+        // Vision & Kalibrierung
+        cameraActive: false,
+        autoDetect: true,
+        board: {
+            cx: 400,
+            cy: 300,
+            radius: 230,
+            rotationDeg: 0
+        },
+        dragging: null, // 'center' | 'edge'
+        refFrame: null,
+        cooldownUntil: 0,
+        detectedMarkers: []
+    };
+
+    // DOM Elemente
+    const video = document.getElementById('webcamVideo');
+    const canvas = document.getElementById('visionCanvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const offscreen = document.createElement('canvas');
+    offscreen.width = canvas.width;
+    offscreen.height = canvas.height;
+    const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
+
+    const camStatus = document.getElementById('camStatus');
+    const rotSlider = document.getElementById('rotSlider');
+    const sensSlider = document.getElementById('sensSlider');
+
+    function showToast(msg, isError = false) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.style.borderLeftColor = isError ? 'var(--danger)' : 'var(--accent)';
+        toast.classList.add('show');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    function initGame() {
+        const mode = document.getElementById('gameMode').value;
+        state.startScore = mode.startsWith('301') ? 301 : 501;
+        state.doubleOut = !mode.includes('straight');
+        state.players = [
+            { name: 'Spieler 1', score: state.startScore, dartsThrown: 0, totalScored: 0, legs: 0 }
+        ];
+        if (state.twoPlayers) {
+            state.players.push({ name: 'Spieler 2', score: state.startScore, dartsThrown: 0, totalScored: 0, legs: 0 });
+        }
+        state.activePlayerIdx = 0;
+        state.currentDarts = [];
+        state.turnStartScore = state.startScore;
+        state.detectedMarkers = [];
+        renderScoreboard();
+    }
+
+    // Punktberechnung aus Canvas-Koordinaten
+    function evaluateHit(x, y) {
+        const dx = x - state.board.cx;
+        const dy = y - state.board.cy;
+        const dist = Math.hypot(dx, dy);
+        const normR = dist / state.board.radius;
+
+        if (normR > RADII.doubleOuter) {
+            return { label: 'MISS', points: 0, isDouble: false, x, y };
+        }
+        if (normR <= RADII.bullEye) {
+            return { label: 'BULL', points: 50, isDouble: true, x, y };
+        }
+        if (normR <= RADII.outerBull) {
+            return { label: '25', points: 25, isDouble: false, x, y };
+        }
+
+        // Winkel berechnen: 0° = oben (12 Uhr), im Uhrzeigersinn
+        let angleDeg = (Math.atan2(dy, dx) * 180 / Math.PI) + 90 - state.board.rotationDeg;
+        angleDeg = ((angleDeg % 360) + 360) % 360;
+
+        // Jedes Segment ist 18° breit, 20 ist zentriert bei 0° (-9° bis +9°)
+        const sectorIdx = Math.floor(((angleDeg + 9) % 360) / 18);
+        const baseNum = BOARD_NUMBERS[sectorIdx];
+
+        if (normR >= RADII.tripleInner && normR <= RADII.tripleOuter) {
+            return { label: `T${baseNum}`, points: baseNum * 3, isDouble: false, x, y };
+        }
+        if (normR >= RADII.doubleInner && normR <= RADII.doubleOuter) {
+            return { label: `D${baseNum}`, points: baseNum * 2, isDouble: true, x, y };
+        }
+        return { label: `${baseNum}`, points: baseNum, isDouble: false, x, y };
+    }
+
+    function registerDart(hit) {
+        if (state.currentDarts.length >= 3) {
+            showToast('Bereits 3 Darts geworfen – bitte Aufnahme bestätigen.', true);
+            return;
+        }
+
+        const player = state.players[state.activePlayerIdx];
+        const newScore = player.score - hit.points;
+
+        // Bust-Prüfung
+        const isBust = newScore < 0 || (state.doubleOut && newScore === 1) || (newScore === 0 && state.doubleOut && !hit.isDouble);
+
+        state.currentDarts.push(hit);
+        if (hit.x !== undefined) {
+            state.detectedMarkers.push({ x: hit.x, y: hit.y, label: hit.label });
+        }
+
+        if (isBust) {
+            showToast(`BUST! (${hit.label}) – Score zurück auf ${state.turnStartScore}`, true);
+            player.score = state.turnStartScore;
+            player.dartsThrown += state.currentDarts.length;
+            setTimeout(() => advancePlayer(), 900);
+        } else {
+            player.score = newScore;
+            player.dartsThrown += 1;
+            player.totalScored += hit.points;
+
+            if (newScore === 0) {
+                player.legs += 1;
+                showToast(`🎯 GAME SHOT! ${player.name} gewinnt das Leg!`);
+                setTimeout(() => {
+                    state.leg += 1;
+                    state.players.forEach(p => p.score = state.startScore);
+                    state.currentDarts = [];
+                    state.detectedMarkers = [];
+                    state.turnStartScore = state.startScore;
+                    renderScoreboard();
+                }, 1800);
+            } else if (state.currentDarts.length === 3) {
+                showToast(`3 Darts erfasst (${hit.label}). Nächster Spieler oder bestätigen.`);
+            }
+        }
+
+        renderScoreboard();
+    }
+
+    function advancePlayer() {
+        state.currentDarts = [];
+        state.detectedMarkers = [];
+        if (state.players.length > 1) {
+            state.activePlayerIdx = (state.activePlayerIdx + 1) % state.players.length;
+        }
+        state.turnStartScore = state.players[state.activePlayerIdx].score;
+        if (state.cameraActive) {
+            captureReferenceFrame(true);
+        }
+        renderScoreboard();
+    }
+
+    function undoLastDart() {
+        if (state.currentDarts.length === 0) return;
+        const removed = state.currentDarts.pop();
+        state.detectedMarkers.pop();
+        const player = state.players[state.activePlayerIdx];
+        player.score += removed.points;
+        player.dartsThrown = Math.max(0, player.dartsThrown - 1);
+        player.totalScored = Math.max(0, player.totalScored - removed.points);
+        renderScoreboard();
+    }
+
+    function getCheckoutSuggestion(score) {
+        if (score > 170 || score < 2) return '—';
+        if (CHECKOUTS[score]) return CHECKOUTS[score];
+        if (!state.doubleOut && score <= 60) return score <= 20 ? `${score}` : `T${Math.floor(score / 3)}`;
+        if (score <= 40 && score % 2 === 0) return `D${score / 2}`;
+        if (score > 40 && score <= 60) return `${score - 40} D20`;
+        if (score > 60 && score <= 100) return `T20 ${score - 60}`;
+        return 'Aufbau auf Finish';
+    }
+
+    function renderScoreboard() {
+        const container = document.getElementById('playersContainer');
+        container.innerHTML = '';
+
+        state.players.forEach((p, idx) => {
+            const avg = p.dartsThrown > 0 ? ((p.totalScored / p.dartsThrown) * 3).toFixed(1) : '0.0';
+            const box = document.createElement('div');
+            box.className = `player-box ${idx === state.activePlayerIdx ? 'active' : ''}`;
+            box.innerHTML = `
+                <div class="player-name">
+                    <span>${p.name}</span>
+                    <span>Legs: ${p.legs}</span>
+                </div>
+                <div class="player-score">${p.score}</div>
+                <div class="player-stats">
+                    <span>3-Dart Avg: <strong>${avg}</strong></span>
+                    <span>Darts: ${p.dartsThrown}</span>
+                </div>
+            `;
+            container.appendChild(box);
+        });
+
+        const activePlayer = state.players[state.activePlayerIdx];
+        document.getElementById('checkoutText').textContent = getCheckoutSuggestion(activePlayer.score);
+        document.getElementById('legInfo').textContent = `Leg ${state.leg}`;
+
+        const slots = document.getElementById('dartSlots').children;
+        let sum = 0;
+        for (let i = 0; i < 3; i++) {
+            const dart = state.currentDarts[i];
+            if (dart) {
+                sum += dart.points;
+                slots[i].className = 'dart-slot filled';
+                slots[i].innerHTML = `<span class="dart-label">${dart.label}</span><span class="dart-points">${dart.points} Pkt</span>`;
+            } else {
+                slots[i].className = 'dart-slot';
+                slots[i].innerHTML = `<span class="dart-label">-</span><span class="dart-points">Dart ${i + 1}</span>`;
+            }
+        }
+        document.getElementById('turnSum').textContent = `Summe: ${sum}`;
+    }
+
+    // Keypad aufbauen
+    function buildKeypad() {
+        const grid = document.getElementById('numGrid');
+        for (let i = 1; i <= 20; i++) {
+            const btn = document.createElement('button');
+            btn.className = 'num-btn';
+            btn.textContent = i;
+            btn.onclick = () => {
+                const m = state.selectedMult;
+                const prefix = m === 3 ? 'T' : m === 2 ? 'D' : '';
+                registerDart({ label: `${prefix}${i}`, points: i * m, isDouble: m === 2 });
+            };
+            grid.appendChild(btn);
+        }
+        const bullBtn = document.createElement('button');
+        bullBtn.className = 'num-btn';
+        bullBtn.textContent = '25/Bull';
+        bullBtn.style.gridColumn = 'span 4';
+        bullBtn.onclick = () => {
+            const isBull = state.selectedMult >= 2;
+            registerDart({ label: isBull ? 'BULL' : '25', points: isBull ? 50 : 25, isDouble: isBull });
+        };
+        grid.appendChild(bullBtn);
+
+        const missBtn = document.createElement('button');
+        missBtn.className = 'num-btn danger';
+        missBtn.textContent = 'Miss (0)';
+        missBtn.style.gridColumn = 'span 3';
+        missBtn.onclick = () => registerDart({ label: 'MISS', points: 0, isDouble: false });
+        grid.appendChild(missBtn);
+    }
+
+    // Webcam & Computer Vision
+    async function startWebcam() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'environment' }
+            });
+            video.srcObject = stream;
+            await video.play();
+            state.cameraActive = true;
+            camStatus.textContent = 'Kamera Live';
+            camStatus.className = 'status-badge active';
+            setTimeout(() => captureReferenceFrame(false), 500);
+            showToast('Webcam aktiv! Leeres Board als Referenz gespeichert.');
+        } catch (err) {
+            showToast('Keine Kamera verfügbar – Simulations-Board aktiv.', true);
+        }
+    }
+
+    function captureReferenceFrame(silent = false) {
+        if (!state.cameraActive) {
+            state.detectedMarkers = [];
+            if (!silent) showToast('Simulations-Board geleert.');
+            return;
+        }
+        offCtx.drawImage(video, 0, 0, offscreen.width, offscreen.height);
+        state.refFrame = offCtx.getImageData(0, 0, offscreen.width, offscreen.height);
+        state.detectedMarkers = [];
+        state.cooldownUntil = performance.now() + 900;
+        if (!silent) showToast('Neues Referenzbild vom leeren Board gespeichert!');
+    }
+
+    // Frame-Differencing zur Erkennung eines neuen Dartpfeils
+    function detectDartInFrame() {
+        if (!state.cameraActive || !state.autoDetect || !state.refFrame) return;
+        if (performance.now() < state.cooldownUntil) return;
+        if (state.currentDarts.length >= 3) return;
+
+        offCtx.drawImage(video, 0, 0, offscreen.width, offscreen.height);
+        const current = offCtx.getImageData(0, 0, offscreen.width, offscreen.height);
+        const refData = state.refFrame.data;
+        const curData = current.data;
+
+        const threshold = Number(sensSlider.value) * 2.2;
+        const maxR = state.board.radius * 1.08;
+        const cx = state.board.cx;
+        const cy = state.board.cy;
+
+        let changedPixels = [];
+        // Raster-Scan (Schrittweite 3px für hohe Performance)
+        for (let y = Math.max(0, Math.floor(cy - maxR)); y < Math.min(offscreen.height, Math.ceil(cy + maxR)); y += 3) {
+            for (let x = Math.max(0, Math.floor(cx - maxR)); x < Math.min(offscreen.width, Math.ceil(cx + maxR)); x += 3) {
+                if (Math.hypot(x - cx, y - cy) > maxR) continue;
+                const idx = (y * offscreen.width + x) * 4;
+                const diff = (Math.abs(curData[idx] - refData[idx]) +
+                              Math.abs(curData[idx + 1] - refData[idx + 1]) +
+                              Math.abs(curData[idx + 2] - refData[idx + 2])) / 3;
+                if (diff > threshold) {
+                    changedPixels.push({ x, y, diff });
+                }
+            }
+        }
+
+        // Genügend Veränderung für einen Dart, aber nicht der ganze Arm des Spielers (< 1800 Samples)
+        if (changedPixels.length > 22 && changedPixels.length < 1800) {
+            // Schwerpunkt (Spitze nahe am Boardzentrum / gewichteter Mittelpunkt)
+            let sumX = 0, sumY = 0;
+            for (const p of changedPixels) {
+                sumX += p.x;
+                sumY += p.y;
+            }
+            const hitX = sumX / changedPixels.length;
+            const hitY = sumY / changedPixels.length;
+
+            // Aktuelles Bild als neue Referenz übernehmen, damit der nächste Dart separat erkannt wird
+            state.refFrame = current;
+            state.cooldownUntil = performance.now() + 1400;
+
+            const hit = evaluateHit(hitX, hitY);
+            registerDart(hit);
+            showToast(`🎯 Kamera erkennt: ${hit.label} (${hit.points} Pkt)`);
+        }
+    }
+
+    // Zeichnen der virtuellen Scheibe (Fallback) + Kalibrierungs-Overlay
+    function drawSimulatedBoard() {
+        const { cx, cy, radius, rotationDeg } = state.board;
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Äußerer Catchring
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 1.15, 0, Math.PI * 2);
+        ctx.fillStyle = '#111827';
+        ctx.fill();
+
+        const rotRad = (rotationDeg - 90 - 9) * Math.PI / 180;
+        const slice = (Math.PI * 2) / 20;
+
+        for (let i = 0; i < 20; i++) {
+            const start = rotRad + i * slice;
+            const end = start + slice;
+            const isEven = i % 2 === 0;
+
+            // Double Ring
+            drawSector(cx, cy, radius * RADII.doubleInner, radius * RADII.doubleOuter, start, end, isEven ? '#dc2626' : '#16a34a');
+            // Äußeres Single
+            drawSector(cx, cy, radius * RADII.tripleOuter, radius * RADII.doubleInner, start, end, isEven ? '#18181b' : '#f4f4f5');
+            // Triple Ring
+            drawSector(cx, cy, radius * RADII.tripleInner, radius * RADII.tripleOuter, start, end, isEven ? '#dc2626' : '#16a34a');
+            // Inneres Single
+            drawSector(cx, cy, radius * RADII.outerBull, radius * RADII.tripleInner, start, end, isEven ? '#18181b' : '#f4f4f5');
+
+            // Zahlenring
+            const textAngle = start + slice / 2;
+            const tx = cx + Math.cos(textAngle) * (radius * 1.075);
+            const ty = cy + Math.sin(textAngle) * (radius * 1.075);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(BOARD_NUMBERS[i], tx, ty);
+        }
+
+        // Bull
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * RADII.outerBull, 0, Math.PI * 2);
+        ctx.fillStyle = '#16a34a';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * RADII.bullEye, 0, Math.PI * 2);
+        ctx.fillStyle = '#dc2626';
+        ctx.fill();
+    }
+
+    function drawSector(cx, cy, rIn, rOut, start, end, color) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, rOut, start, end);
+        ctx.arc(cx, cy, rIn, end, start, true);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+    }
+
+    function drawCalibrationOverlay() {
+        const { cx, cy, radius, rotationDeg } = state.board;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.75)';
+        ctx.lineWidth = 1.5;
+
+        // Ringe für Double, Triple, Bull
+        [RADII.doubleOuter, RADII.doubleInner, RADII.tripleOuter, RADII.tripleInner, RADII.outerBull].forEach(r => {
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius * r, 0, Math.PI * 2);
+            ctx.stroke();
+        });
+
+        // 20-Uhr-Markierung (oben)
+        const topAngle = (rotationDeg - 90) * Math.PI / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(topAngle) * radius, cy + Math.sin(topAngle) * radius);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Zentrum-Griff (Grün)
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.fillStyle = '#10b981';
+        ctx.fill();
+
+        // Radius-Griff rechts (Orange)
+        const handleX = cx + radius;
+        const handleY = cy;
+        ctx.beginPath();
+        ctx.arc(handleX, handleY, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+
+        // Erkannte Dart-Marker einzeichnen
+        state.detectedMarkers.forEach((m, i) => {
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, 7, 0, Math.PI * 2);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.fillText(`#${i + 1} ${m.label}`, m.x + 12, m.y - 8);
+        });
+
+        ctx.restore();
+    }
+
+    function renderLoop() {
+        if (state.cameraActive && video.readyState >= 2) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            detectDartInFrame();
+        } else {
+            drawSimulatedBoard();
+        }
+        drawCalibrationOverlay();
+        requestAnimationFrame(renderLoop);
+    }
+
+    // Maus-/Touch-Interaktion auf dem Canvas (Kalibrierung oder Wurf-Klick)
+    function getCanvasCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+            x: (clientX - rect.left) * (canvas.width / rect.width),
+            y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+        const pos = getCanvasCoords(e);
+        const distCenter = Math.hypot(pos.x - state.board.cx, pos.y - state.board.cy);
+        const distEdge = Math.hypot(pos.x - (state.board.cx + state.board.radius), pos.y - state.board.cy);
+
+        if (distCenter < 18) {
+            state.dragging = 'center';
+        } else if (distEdge < 18) {
+            state.dragging = 'edge';
+        } else {
+            // Direkter Klick auf die Scheibe zählt als Wurf / manuelle Korrektur
+            const hit = evaluateHit(pos.x, pos.y);
+            registerDart(hit);
+        }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (!state.dragging) return;
+        const pos = getCanvasCoords(e);
+        if (state.dragging === 'center') {
+            state.board.cx = pos.x;
+            state.board.cy = pos.y;
+        } else if (state.dragging === 'edge') {
+            state.board.radius = Math.max(60, Math.hypot(pos.x - state.board.cx, pos.y - state.board.cy));
+        }
+    });
+
+    window.addEventListener('pointerup', () => {
+        if (state.dragging && state.cameraActive) {
+            captureReferenceFrame(true);
+        }
+        state.dragging = null;
+    });
+
+    // Event Listener
+    document.getElementById('startCamBtn').onclick = startWebcam;
+    document.getElementById('captureRefBtn').onclick = () => captureReferenceFrame(false);
+    document.getElementById('toggleAutoDetectBtn').onclick = (e) => {
+        state.autoDetect = !state.autoDetect;
+        e.target.textContent = `Auto-Erkennung: ${state.autoDetect ? 'AN' : 'AUS'}`;
+    };
+    rotSlider.oninput = (e) => { state.board.rotationDeg = Number(e.target.value); };
+    document.getElementById('undoDartBtn').onclick = undoLastDart;
+    document.getElementById('nextTurnBtn').onclick = advancePlayer;
+    document.getElementById('resetGameBtn').onclick = initGame;
+    document.getElementById('gameMode').onchange = initGame;
+    document.getElementById('togglePlayersBtn').onclick = (e) => {
+        state.twoPlayers = !state.twoPlayers;
+        e.target.textContent = `Modus: ${state.twoPlayers ? '2 Spieler' : '1 Spieler'}`;
+        initGame();
+    };
+
+    document.querySelectorAll('.mult-btn').forEach(btn => {
+        btn.onclick = () => {
+            document.querySelectorAll('.mult-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            state.selectedMult = Number(btn.dataset.mult);
+        };
+    });
+
+    // Start
+    buildKeypad();
+    initGame();
+    requestAnimationFrame(renderLoop);
+})();
+</script>
+</body>
+</html>
